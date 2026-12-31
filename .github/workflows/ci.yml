@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Build frontend
+        run: npm run build --prefix frontend
+
+      - name: Restore backend dependencies
+        run: dotnet restore backend/TaskFlow.Tests/TaskFlow.Tests.csproj
+
+      - name: Build backend
+        run: dotnet build backend/TaskFlow.API/TaskFlow.API.csproj --configuration Release --no-restore
+
+      - name: Run unit and integration tests with coverage
+        run: dotnet test backend/TaskFlow.Tests/TaskFlow.Tests.csproj --configuration Release --no-restore --settings backend/TaskFlow.Tests/coverlet.runsettings --collect:"XPlat Code Coverage"
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/TaskFlow.Tests/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  sonarqube:
+    name: SonarQube analysis
+    if: ${{ vars.SONAR_HOST_URL != '' }}
+    runs-on: ubuntu-latest
+    env:
+      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install scanner
+        run: |
+          dotnet tool install --global dotnet-sonarscanner
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Begin SonarQube analysis
+        run: dotnet sonarscanner begin /k:"taskflow-fullstack" /d:sonar.host.url:"$SONAR_HOST_URL" /d:sonar.scanner.scanAll=true /d:sonar.cs.opencover.reportsPaths="backend/TaskFlow.Tests/TestResults/**/coverage.opencover.xml"
+
+      - name: Build backend and frontend
+        run: |
+          dotnet build backend/TaskFlow.Tests/TaskFlow.Tests.csproj --configuration Release
+          npm run build --prefix frontend
+
+      - name: Run tests with coverage
+        run: dotnet test backend/TaskFlow.Tests/TaskFlow.Tests.csproj --configuration Release --no-build --settings backend/TaskFlow.Tests/coverlet.runsettings --collect:"XPlat Code Coverage"
+
+      - name: End SonarQube analysis
+        run: dotnet sonarscanner end

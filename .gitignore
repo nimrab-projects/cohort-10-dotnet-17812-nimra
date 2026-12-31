@@ -1,0 +1,37 @@
+# .NET build outputs and test reports
+**/bin/
+**/obj/
+**/TestResults/
+**/coverage/
+**/.sonarqube/
+*.user
+*.suo
+
+# Runtime logs and local database backups
+**/Logs/
+*.log
+*.bak
+backups/
+*.mdf
+*.ldf
+
+# Node / React
+**/node_modules/
+**/dist/
+**/.vite/
+**/coverage/
+
+# Local environment and secrets
+**/.env
+**/.env.*
+!**/.env.example
+**/appsettings.Development.json
+**/appsettings.*.local.json
+**/secrets.json
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
