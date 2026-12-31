@@ -1,0 +1,79 @@
+@baseUrl = http://localhost:5000/api
+@email = replace-with-a-development-account-email
+@password = replace-with-the-development-account-password
+@assignedUserId = 1
+
+### Log in and copy the returned token for authenticated requests
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### List active tasks
+GET {{baseUrl}}/tasks?status=All&priority=All
+Authorization: Bearer {{token}}
+
+### Create a task (admin can choose an assignee)
+# @name createTask
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Review the release checklist",
+  "description": "Verify the final release items.",
+  "category": "Planning",
+  "priority": "High",
+  "status": "Pending",
+  "dueDate": "2027-01-15T17:00:00Z",
+  "assignedUserId": {{assignedUserId}}
+}
+
+###
+@taskId = {{createTask.response.body.id}}
+
+### Read the created task
+GET {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### Update the created task
+PUT {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Review the release checklist",
+  "description": "Checklist reviewed.",
+  "category": "Planning",
+  "priority": "High",
+  "status": "InProgress",
+  "dueDate": "2027-01-15T17:00:00Z",
+  "assignedUserId": {{assignedUserId}}
+}
+
+### Soft-delete the task
+DELETE {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### Find it in the trash
+GET {{baseUrl}}/tasks?includeDeleted=true
+Authorization: Bearer {{token}}
+
+### Restore the task
+POST {{baseUrl}}/tasks/{{taskId}}/restore
+Authorization: Bearer {{token}}
+
+### Error path: restore a task that does not exist
+POST {{baseUrl}}/tasks/2147483647/restore
+Authorization: Bearer {{token}}
+
+### Admin-only audit history
+GET {{baseUrl}}/logs/audit
+Authorization: Bearer {{token}}
